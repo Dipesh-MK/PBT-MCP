@@ -1,0 +1,35 @@
+{
+  "name": "pbt-mcp-platform",
+  "version": "1.0.0",
+  "description": "Multi-tenant PoweredByText (PBT) MCP Server with plan-based entitlement gating, AI Tool Cards, dual-mode OAuth2/Mock client, guardrails, webhook receiver, and Admin Demo Console.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "pbt-mcp-stdio": "dist/transports/stdio.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "start:stdio": "node dist/transports/stdio.js",
+    "dev": "tsx watch src/index.ts",
+    "test": "npm run build && tsx test/verify.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "zod": "^3.24.2",
+    "zod-to-json-schema": "^3.24.5"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.13.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

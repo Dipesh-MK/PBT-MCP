@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dual-Step MCP Agent — Local LLM + n8n Workflow Graph</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-icon">DA</div>
+          <div>
+            <div class="brand-name">Dual-Step MCP Agent</div>
+            <div class="brand-sub">Isolated Planner &amp; Authorizer · Local Ollama</div>
+          </div>
+        </div>
+
+        <nav class="tabs">
+          <button class="tab-btn active" data-tab="chat">💬 Chat</button>
+          <button class="tab-btn" data-tab="workflow">🔀 Workflow</button>
+          <button class="tab-btn" data-tab="logs">📋 Logs <span id="logCountBadge" class="mini-badge">0</span></button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div id="liveReasoningPill" class="pill pill-idle">
+          <span class="dot"></span>
+          <span id="liveReasoningText">Idle</span>
+        </div>
+
+        <div id="mcpStatusPill" class="pill pill-warn" title="Click Settings to connect an MCP server">
+          <span class="dot"></span>
+          <span id="mcpStatusText">No MCP</span>
+        </div>
+
+        <div id="assignedProfileBadge" class="pill pill-idle" title="Read-only: active API profile is configured strictly on the MCP server side (:3456).">
+          <span class="dot"></span>
+          <span id="assignedProfileText">MCP Profile: None</span>
+        </div>
+
+        <button id="syncMcpBtn" class="btn btn-secondary btn-sm" title="Re-fetch live permissions from the connected MCP server">↻ Sync</button>
+        <button id="openSettingsBtn" class="btn btn-secondary btn-sm">⚙ Settings</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- TAB 1: CHAT -->
+      <section id="tab-chat" class="tab-panel active">
+        <div class="chat-layout">
+          <!-- Accessible Tool Feature Cards Sidebar -->
+          <aside class="cards-rail">
+            <div class="rail-head">
+              <div>
+                <h3>Accessible Tools</h3>
+                <div id="railSub" class="muted small">Connect an MCP via Settings</div>
+              </div>
+              <input id="railSearch" class="input input-sm" placeholder="Filter..." />
+            </div>
+            <div id="railToolsList" class="rail-list"></div>
+          </aside>
+
+          <!-- Chat Thread -->
+          <div class="chat-main">
+            <div id="chatMessages" class="chat-messages">
+              <div class="welcome-card">
+                <h2>Dual-Step Local LLM Agent</h2>
+                <p>
+                  Every query runs through two <strong>isolated</strong> local model contexts before any MCP tool executes:
+                </p>
+                <div class="welcome-steps">
+                  <div class="w-step"><span>1</span><strong>Agent 1 (Planner &amp; Reviewer)</strong> reads Tool Feature Cards &amp; proposes structured JSON tool calls (and later checks tool results!).</div>
+                  <div class="w-step"><span>2</span><strong>Agent 2 (Authorizer)</strong> independently audits each request — if <strong>rejected</strong>, it <strong>loops back to Agent 1</strong> with feedback to revise.</div>
+                  <div class="w-step"><span>3</span><strong>Dynamic Tool Nodes</strong> spawn only when approved, run one by one, <strong>loop results back to Agent 1</strong> to inspect, then route to the <strong>Output Node</strong>!</div>
+                </div>
+                <div id="ollamaBanner" class="inline-alert hidden"></div>
+                <div class="quick-prompts">
+                  <button class="chip" data-prompt="What tools do I currently have access to?">What tools do I have access to?</button>
+                  <button class="chip" data-prompt="List all groups in my default orgunit">List all groups</button>
+                  <button class="chip" data-prompt="Check who has unread messages">Check unread messages</button>
+                  <button class="chip" data-prompt="Explain PBT status code 1818">Explain status code 1818</button>
+                  <button class="chip" data-prompt="Check if 12145550101 and 12145550000 are valid mobile numbers">Look up phone numbers</button>
+                </div>
+              </div>
+            </div>
+
+            <form id="chatForm" class="chat-composer">
+              <input id="chatInput" type="text" placeholder="Ask anything — e.g. 'List all groups and keywords' or 'Explain error sc.1010'..." autocomplete="off" />
+              <button id="sendBtn" type="submit" class="btn btn-primary">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: WORKFLOW GRAPH (n8n Style) -->
+      <section id="tab-workflow" class="tab-panel">
+        <div class="wf-toolbar">
+          <div class="wf-toolbar-left">
+            <label class="muted small">Run Trace:</label>
+            <select id="runSelect" class="select select-sm"></select>
+            <span id="wfActiveModelBadge" class="badge badge-indigo">Ready</span>
+          </div>
+          <div class="wf-legend">
+            <span class="leg"><i class="leg-dot ok"></i> Approved / Output</span>
+            <span class="leg"><i class="leg-dot" style="background:#f59e0b"></i> Rejected Loop ↻</span>
+            <span class="leg"><i class="leg-dot run"></i> Result Check Loop ↻</span>
+            <span class="leg"><i class="leg-dot err"></i> Failed</span>
+            <span class="muted small">Click any node to inspect</span>
+          </div>
+        </div>
+
+        <div class="wf-layout">
+          <div id="wfCanvas" class="wf-canvas">
+            <svg id="wfArrows" class="wf-arrows"></svg>
+            <div id="wfNodes" class="wf-nodes"></div>
+          </div>
+
+          <aside id="wfInspector" class="wf-inspector">
+            <div class="insp-head">
+              <div>
+                <h3 id="inspTitle">Node Inspector</h3>
+                <div id="inspSub" class="muted small">Click any workflow node to inspect reasoning, JSON tool requests, or output</div>
+              </div>
+            </div>
+            <div id="inspBody" class="insp-body">
+              <div class="empty-insp">No node selected yet. Run a query in Chat or click any node in the graph.</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 3: LOGS -->
+      <section id="tab-logs" class="tab-panel">
+        <div class="logs-toolbar">
+          <input id="logsSearch" class="input" placeholder="Search logs (tool name, model, reasoning, error)..." />
+          <select id="logsCategory" class="select select-sm">
+            <option value="all">All Categories</option>
+            <option value="discovery">Discovery</option>
+            <option value="connection">Connection</option>
+            <option value="planner">Planner (Agent 1)</option>
+            <option value="authorizer">Authorizer (Agent 2)</option>
+            <option value="tool_call">Tool Call</option>
+            <option value="tool_result">Tool Result</option>
+            <option value="chatbot">Chatbot</option>
+            <option value="error">Errors</option>
+          </select>
+          <button id="refreshLogsBtn" class="btn btn-secondary btn-sm">↻ Refresh</button>
+          <button id="clearLogsBtn" class="btn btn-danger btn-sm">Clear Logs</button>
+        </div>
+        <div id="logsList" class="logs-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SETTINGS MODAL (Top-Right Gear) -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>⚙ Agent &amp; MCP Settings</h2>
+        <button class="btn btn-secondary btn-sm" data-close="settingsModal">✕</button>
+      </div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" data-subtab="mcp">🔌 MCP Servers &amp; Scan</button>
+        <button class="subtab-btn" data-subtab="llm">🧠 Local LLM (Ollama)</button>
+      </div>
+
+      <!-- Subtab A: MCP Servers -->
+      <div id="subtab-mcp" class="subtab-panel active">
+        <div class="row-between mb-12">
+          <div>
+            <strong>Auto-Detect Running MCP Servers</strong>
+            <div class="muted small">Scans saved servers + common local ports (3456, 3000, 3001, 5000, 8000, 8080).</div>
+          </div>
+          <div class="btn-row">
+            <button id="scanMcpBtn" class="btn btn-primary btn-sm">🔍 Scan Now</button>
+            <button id="disconnectMcpBtn" class="btn btn-secondary btn-sm">Disconnect</button>
+          </div>
+        </div>
+
+        <div id="activeConnCard" class="conn-banner hidden"></div>
+        <div id="scanResults" class="scan-results mb-16"></div>
+
+        <div class="divider"></div>
+        <h4 class="mb-8">Add Any Custom MCP Server</h4>
+        <form id="addServerForm" class="form-grid">
+          <div class="field">
+            <label>Display Name</label>
+            <input id="srvName" type="text" required placeholder="e.g., My Custom MCP" />
+          </div>
+          <div class="field">
+            <label>Streamable HTTP MCP URL</label>
+            <input id="srvUrl" type="url" required placeholder="http://localhost:3001/mcp" />
+          </div>
+          <div class="field">
+            <label>Auth Type</label>
+            <select id="srvAuthType">
+              <option value="none">Managed by MCP Server (No client key)</option>
+              <option value="bearer">Bearer Token (External MCP)</option>
+              <option value="x-api-key">x-api-key Header (External MCP)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>External Server API Key (only if required)</label>
+            <input id="srvKey" type="password" placeholder="Leave blank for server-managed MCP" />
+          </div>
+          <div class="span-2">
+            <button type="submit" class="btn btn-secondary btn-sm">+ Save MCP Server</button>
+          </div>
+        </form>
+
+        <div class="divider"></div>
+        <h4 class="mb-8">Saved MCP Servers</h4>
+        <div id="savedServersList" class="compact-list"></div>
+      </div>
+
+      <!-- Subtab B: Ollama -->
+      <div id="subtab-llm" class="subtab-panel">
+        <div id="ollamaStatusCard" class="conn-banner mb-12"></div>
+        <form id="modelsForm" class="form-grid">
+          <div class="field span-2">
+            <label>Ollama Base URL</label>
+            <div class="copy-row">
+              <input id="cfgOllamaUrl" type="url" class="flex-1" />
+              <button type="button" id="checkOllamaBtn" class="btn btn-secondary btn-sm">↻ Check Ollama</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Agent 1 — Planner Model</label>
+            <select id="cfgPlannerModel"></select>
+          </div>
+          <div class="field">
+            <label>Agent 2 — Authorizer Model (Independent Context)</label>
+            <select id="cfgAuthorizerModel"></select>
+          </div>
+          <div class="field span-2">
+            <label>Agent 3 — Response Synthesizer Model</label>
+            <select id="cfgSynthesizerModel"></select>
+          </div>
+          <div class="span-2">
+            <button type="submit" class="btn btn-primary btn-sm">Save Model Settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM MCP CONNECTION MODAL -->
+  <div id="confirmMcpModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Confirm MCP Connection</h3>
+        <button class="btn btn-secondary btn-sm" data-close="confirmMcpModal">✕</button>
+      </div>
+      <div id="confirmMcpBody" class="confirm-body"></div>
+      <div class="btn-row mt-16">
+        <button id="confirmMcpExecuteBtn" class="btn btn-primary">✓ Confirm &amp; Connect</button>
+        <button class="btn btn-secondary" data-close="confirmMcpModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

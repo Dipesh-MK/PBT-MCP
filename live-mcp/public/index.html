@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoweredByText MCP Platform — Admin & Tool Cards Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">PBT</div>
+        <div>
+          <div class="brand-title">PBT MCP LIVE</div>
+          <div class="brand-sub">Zero Mock · Real PBT Only</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="overview">
+          <span>🏢</span> Tenants &amp; Connect
+        </button>
+        <button class="nav-btn" data-tab="access">
+          <span>🛡️</span> Access Matrix
+        </button>
+        <button class="nav-btn" data-tab="cards">
+          <span>🃏</span> AI Tool Cards
+        </button>
+        <button class="nav-btn" data-tab="playground">
+          <span>⚡</span> MCP Playground
+        </button>
+        <button class="nav-btn" data-tab="observability">
+          <span>📜</span> Audit &amp; Webhooks
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="stat-mini">
+          <span class="muted">Registered Tools</span>
+          <strong id="sidebarTotalTools">—</strong>
+        </div>
+        <div class="stat-mini">
+          <span class="muted">Rate Limit Guard</span>
+          <strong>10 × 100</strong>
+        </div>
+        <div class="stat-mini">
+          <span class="muted">Active Endpoint</span>
+          <code>/mcp</code>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <label class="tenant-label" for="tenantSelect">Active Tenant</label>
+          <select id="tenantSelect" class="select"></select>
+          <span id="topPlanBadge" class="badge badge-indigo">PLAN</span>
+          <span id="topModeBadge" class="badge badge-emerald">MOCK</span>
+          <span id="topEnforcementBadge" class="badge badge-amber">STRICT</span>
+        </div>
+        <div class="topbar-right">
+          <div class="credit-pill">
+            <span class="muted">Credits:</span>
+            <strong id="topCredits">0 / 0</strong>
+          </div>
+          <div class="credit-pill">
+            <span class="muted">Allowed:</span>
+            <strong id="topAllowedCount">0 / 0</strong>
+          </div>
+          <button id="bindToggleBtn" class="btn btn-secondary btn-sm" title="When ON, connected MCP agents without an API key inherit the Active Tenant selected here on the MCP server.">🔒 /mcp Binding: ON</button>
+          <button id="refreshBtn" class="btn btn-secondary btn-sm">↻ Refresh</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- TAB 1: OVERVIEW & TENANTS -->
+        <section id="tab-overview" class="tab-panel active">
+          <div class="section-header">
+            <div>
+              <h1>Tenants, Plans &amp; MCP Connections</h1>
+              <p class="subtitle">Manage customer billing tiers, PBT OAuth2 credentials, enforcement mode, and copy ready-to-use MCP configs.</p>
+            </div>
+            <button id="openNewTenantBtn" class="btn btn-primary">+ New Tenant</button>
+          </div>
+
+          <div class="grid-4" id="kpiGrid"></div>
+
+          <div class="grid-2 mt-20">
+            <div class="card">
+              <div class="card-header">
+                <h3>Active Tenant Configuration</h3>
+                <span id="activeTenantStatusBadge" class="badge badge-emerald">Active</span>
+              </div>
+              <form id="tenantConfigForm" class="form-grid">
+                <div class="field">
+                  <label>Tenant Name</label>
+                  <input id="cfgName" type="text" required />
+                </div>
+                <div class="field">
+                  <label>Billing Plan</label>
+                  <select id="cfgPlan"></select>
+                </div>
+                <div class="field">
+                  <label>Disabled API Enforcement Mode</label>
+                  <select id="cfgEnforcement">
+                    <option value="strict">Strict (Hide from tools/list + Block call)</option>
+                    <option value="upsell">Upsell (Show [LOCKED] + Block with upgrade prompt)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>PBT Backend Mode</label>
+                  <select id="cfgPbtMode">
+                    <option value="sandbox">Sandbox (api-qa.poweredbytext.com)</option>
+                    <option value="production">Production (api.poweredbytext.com)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Monthly Credit Limit</label>
+                  <input id="cfgCreditLimit" type="number" min="0" />
+                </div>
+                <div class="field">
+                  <label>Tenant Status</label>
+                  <select id="cfgActive">
+                    <option value="true">Active</option>
+                    <option value="false">Suspended (Blocks all APIs)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>PBT Account ID</label>
+                  <input id="cfgAccountId" type="text" placeholder="acc-..." />
+                </div>
+                <div class="field">
+                  <label>Default Orgunit ID</label>
+                  <input id="cfgOrgunitId" type="text" placeholder="org-..." />
+                </div>
+                <div class="field">
+                  <label>Default Group ID</label>
+                  <input id="cfgGroupId" type="text" placeholder="grp-..." />
+                </div>
+                <div class="field">
+                  <label>OAuth2 Client ID (Live Modes)</label>
+                  <input id="cfgClientId" type="text" placeholder="Leave blank for mock" />
+                </div>
+                <div class="field span-2">
+                  <label>OAuth2 Client Secret (Live Modes — leave empty to keep existing)</label>
+                  <input id="cfgClientSecret" type="password" placeholder="••••••••" />
+                </div>
+                <div class="span-2 form-actions">
+                  <button type="submit" class="btn btn-primary">Save Settings</button>
+                  <button type="button" id="resetCreditsBtn" class="btn btn-secondary">Reset Credits Used</button>
+                  <button type="button" id="deleteTenantBtn" class="btn btn-danger">Delete Tenant</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Connect AI Client / Chatbot</h3>
+                <span class="badge badge-indigo">Dual Transport</span>
+              </div>
+              <div class="field">
+                <label>Tenant API Key (Bearer / x-api-key)</label>
+                <div class="copy-row">
+                  <code id="connectApiKey" class="code-inline"></code>
+                  <button class="btn btn-secondary btn-sm" data-copy="connectApiKey">Copy</button>
+                </div>
+              </div>
+              <div class="field mt-12">
+                <label>Streamable HTTP MCP Config (Remote / Multi-Tenant)</label>
+                <pre id="connectHttpSnippet" class="code-block"></pre>
+                <button class="btn btn-secondary btn-sm mt-8" data-copy="connectHttpSnippet">Copy HTTP Config</button>
+              </div>
+              <div class="field mt-12">
+                <label>Local stdio Config (Claude Desktop / Cursor / Antigravity)</label>
+                <pre id="connectStdioSnippet" class="code-block"></pre>
+                <button class="btn btn-secondary btn-sm mt-8" data-copy="connectStdioSnippet">Copy stdio Config</button>
+              </div>
+              <div class="field mt-12">
+                <label>External Chatbot Tool Cards API</label>
+                <code id="connectCardsCurl" class="code-inline block"></code>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mt-20">
+            <div class="card-header">
+              <h3>All Tenants Comparison</h3>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Tenant</th>
+                    <th>Plan</th>
+                    <th>Enforcement</th>
+                    <th>PBT Mode</th>
+                    <th>Tools Allowed</th>
+                    <th>Credits Used</th>
+                    <th>API Key</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="tenantsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: ACCESS MATRIX -->
+        <section id="tab-access" class="tab-panel">
+          <div class="section-header">
+            <div>
+              <h1>Module &amp; Tool Access Matrix</h1>
+              <p class="subtitle">Override plan defaults per module or per individual API endpoint. Changes take effect immediately on <code>tools/list</code> and <code>tools/call</code>.</p>
+            </div>
+            <div class="btn-row">
+              <button id="clearOverridesBtn" class="btn btn-secondary">Reset to Plan Defaults</button>
+            </div>
+          </div>
+
+          <div class="card mb-20">
+            <div class="card-header">
+              <h3>One-Click Showcase Presets</h3>
+              <span class="muted">Compare focused MCP bundles vs full platform live</span>
+            </div>
+            <div id="presetButtons" class="preset-grid"></div>
+          </div>
+
+          <div id="accessMatrixContainer" class="matrix-list"></div>
+        </section>
+
+        <!-- TAB 3: AI TOOL CARDS -->
+        <section id="tab-cards" class="tab-panel">
+          <div class="section-header">
+            <div>
+              <h1>AI Tool Cards &amp; Chatbot Context</h1>
+              <p class="subtitle">Every allowed tool becomes a structured function card so any AI agent or chatbot understands exact capabilities, cost, and risk.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-secondary" data-export="json">Export JSON Cards</button>
+              <button class="btn btn-secondary" data-export="openai">Export OpenAI Functions</button>
+              <button class="btn btn-primary" data-export="prompt">Export System Context</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input id="cardsSearch" type="text" placeholder="Search tool cards by name, endpoint, or capability..." class="input" />
+            <select id="cardsFilterStatus" class="select">
+              <option value="all">All Cards</option>
+              <option value="allowed">Allowed Only</option>
+              <option value="locked">Locked Only</option>
+            </select>
+            <select id="cardsFilterModule" class="select">
+              <option value="all">All Modules</option>
+            </select>
+          </div>
+
+          <div id="toolCardsGrid" class="cards-grid mt-20"></div>
+        </section>
+
+        <!-- TAB 4: PLAYGROUND -->
+        <section id="tab-playground" class="tab-panel">
+          <div class="section-header">
+            <div>
+              <h1>Live MCP Tool Playground</h1>
+              <p class="subtitle">Invoke any tool — including locked ones — through the real MCP entitlement gate, Zod validator, credit tracker, and audit logger.</p>
+            </div>
+          </div>
+
+          <div class="grid-playground">
+            <div class="card">
+              <div class="field">
+                <label>Select Tool</label>
+                <select id="pgToolSelect" class="select full"></select>
+              </div>
+              <div id="pgToolMeta" class="pg-meta mt-12"></div>
+              <div class="field mt-12">
+                <div class="label-row">
+                  <label>JSON Arguments</label>
+                  <button id="pgResetArgsBtn" class="btn btn-secondary btn-sm">Load Sample Args</button>
+                </div>
+                <textarea id="pgArgsInput" rows="12" class="textarea code"></textarea>
+              </div>
+              <div class="form-actions mt-12">
+                <button id="pgRunBtn" class="btn btn-primary">▶ Execute Tool Call</button>
+                <span id="pgStatusText" class="muted"></span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Execution Result</h3>
+                <div id="pgResultBadges" class="badge-row"></div>
+              </div>
+              <pre id="pgResultOutput" class="code-block large">Select a tool and click "Execute Tool Call" to inspect the response.</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: AUDIT & WEBHOOKS -->
+        <section id="tab-observability" class="tab-panel">
+          <div class="section-header">
+            <div>
+              <h1>Audit Log &amp; Live Webhook Stream</h1>
+              <p class="subtitle">Track every allowed/blocked MCP call, credit charge, and incoming PBT Inbound / Status / Short URL webhook event.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-secondary" data-sim-wh="inbound">+ Sim Inbound</button>
+              <button class="btn btn-secondary" data-sim-wh="status">+ Sim Delivery (1600)</button>
+              <button class="btn btn-secondary" data-sim-wh="short_url">+ Sim Short URL Click</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>MCP Audit Log</h3>
+              <label class="inline-check">
+                <input type="checkbox" id="auditFilterTenant" />
+                Current tenant only
+              </label>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Tenant</th>
+                    <th>Tool</th>
+                    <th>Status</th>
+                    <th>Credits</th>
+                    <th>Duration</th>
+                    <th>Error Code</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card mt-20">
+            <div class="card-header">
+              <h3>Webhook Events Stream</h3>
+              <span class="muted">Endpoints: <code>/webhooks/pbt/inbound</code> · <code>/status</code> · <code>/short-url</code></span>
+            </div>
+            <div id="webhookEventsList" class="webhook-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: New Tenant -->
+  <div id="newTenantModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3>Create New Tenant</h3>
+        <button class="btn btn-secondary btn-sm" data-close="newTenantModal">✕</button>
+      </div>
+      <form id="newTenantForm" class="form-grid">
+        <div class="field span-2">
+          <label>Tenant Name</label>
+          <input id="newTenantName" type="text" required placeholder="e.g., Harbor Church Demo" />
+        </div>
+        <div class="field">
+          <label>Plan Tier</label>
+          <select id="newTenantPlan"></select>
+        </div>
+        <div class="field">
+          <label>Enforcement Mode</label>
+          <select id="newTenantEnforcement">
+            <option value="strict">Strict</option>
+            <option value="upsell">Upsell</option>
+          </select>
+        </div>
+        <div class="field span-2">
+          <label>PBT Backend Mode</label>
+          <select id="newTenantMode">
+            <option value="sandbox">Sandbox (api-qa.poweredbytext.com)</option>
+            <option value="production">Production (api.poweredbytext.com)</option>
+          </select>
+        </div>
+        <div class="span-2 form-actions">
+          <button type="submit" class="btn btn-primary">Create Tenant</button>
+          <button type="button" class="btn btn-secondary" data-close="newTenantModal">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Export -->
+  <div id="exportModal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="card-header">
+        <h3 id="exportModalTitle">Export Tool Cards</h3>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" data-copy="exportModalCode">Copy</button>
+          <button class="btn btn-secondary btn-sm" data-close="exportModal">✕</button>
+        </div>
+      </div>
+      <pre id="exportModalCode" class="code-block large"></pre>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
